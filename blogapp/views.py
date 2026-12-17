@@ -1,10 +1,28 @@
 from django.shortcuts import render
 from .models import Blog
-from .serializers import UserRegistrationSerializer, BlogSerializer, UpdateProfileSerializer
+from .serializers import UserRegistrationSerializer, BlogSerializer, UpdateProfileSerializer, UserInforSerializer
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.pagination import PageNumberPagination
+
+class BlogListPagination(PageNumberPagination):
+      page_size = 3
+
+@api_view(["GET"])
+def blog_list(request):
+      blogs = Blog.objects.all()
+      paginator = BlogListPagination()
+      paginated_blogs = paginator.paginate_queryset(blogs, request)
+      serializer = BlogSerializer(paginated_blogs, many=True)
+      return Response(serializer.data)
+
+@api_view(["GET"])
+def get_blog(request, slug):
+      blog = Blog.objects.get(slug=slug)
+      serializer = BlogSerializer(blog)
+      return Response(serializer.data)
 
 # Create your views here.
 @api_view(["POST"])
@@ -37,11 +55,7 @@ def created_blog(request):
             return Response(serializer.data)
       return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-@api_view(["GET"])
-def blog_list(request):
-      blogs = Blog.objects.all()
-      serializer = BlogSerializer(blogs, many=True)
-      return Response(serializer.data)
+
 
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
@@ -65,3 +79,28 @@ def delete_blog(request, pk):
             return Response({"error": "You're not the author of this blog"}, status=status.HTTP_403_FORBIDDEN)
       blog.delete()
       return Response({"message": "Blog deleted successfully"}, status=status.HTTP_203_NO_CONTENT)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_username(request):
+      user = request.user
+      username = user.username
+      return Response({"username": username})
+
+@api_view(["GET"])
+def get_userinfo(request, username):
+      User = get_user_model()
+      user = User.objects.get(username=username)
+      serializer = UserInforSerializer(user)
+      return Response(serializer.data)
+
+@api_view(["GET"])
+def get_user(request, email):
+      User = get_user_model()
+      try:
+            existing_user = User.objects.get(email=email)
+            serializer = SimpleAuthorSerializer(existing_user)
+            return Response(serializer.data, status=status.HTTP_OK)
+      except User.DoesNotExist:
+            return Response({"detail": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+      
